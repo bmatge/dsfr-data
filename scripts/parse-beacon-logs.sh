@@ -6,6 +6,10 @@
 # Field 6 ($arg_r) = explicit page URL sent by JS (preferred over $http_referer)
 # Old logs (5 fields) are still supported via fallback to $http_referer
 # Example:    2026-02-07T10:23:45+00:00|https://site.gouv.fr/page|dsfr-data-chart|bar|1.2.3.4|https://site.gouv.fr/page
+#
+# MONITORING_EXCLUDE (environnement) : motifs separes par des virgules ; les pages
+# qui en verifient un ne sont pas ecrites dans le JSON (le log garde tout).
+# Meme grammaire que server/src/utils/monitoring-exclude.ts, qui la decrit.
 
 LOG_FILE="${1:-/var/log/nginx/beacon.log}"
 OUT_FILE="${2:-/usr/share/nginx/html/public/monitoring-data.json}"
@@ -21,7 +25,69 @@ fi
 
 NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
+# Passe par l environnement (ENVIRON) et non par -v : awk interpreterait les
+# antislashs de la valeur.
+export MONITORING_EXCLUDE="${MONITORING_EXCLUDE:-}"
+
 awk -F'|' -v now="$NOW" '
+# --- Exclusions d affichage (MONITORING_EXCLUDE) ---
+function strip_scheme(s) {
+  s = tolower(s)
+  if (substr(s, 1, 8) == "https://") return substr(s, 9)
+  if (substr(s, 1, 7) == "http://") return substr(s, 8)
+  return s
+}
+function trim(s) {
+  sub(/^[ \t]+/, "", s)
+  sub(/[ \t]+$/, "", s)
+  return s
+}
+# Glob ancre : "*" vaut une suite quelconque, le reste est litteral (index, pas de regex)
+function glob_match(p, t,   n, parts, i, pos, idx, rest, last) {
+  n = split(p, parts, "[*]")
+  if (n == 1) return p == t
+  if (substr(t, 1, length(parts[1])) != parts[1]) return 0
+  pos = length(parts[1]) + 1
+  for (i = 2; i < n; i++) {
+    if (parts[i] == "") continue
+    rest = substr(t, pos)
+    idx = index(rest, parts[i])
+    if (idx == 0) return 0
+    pos = pos + idx - 1 + length(parts[i])
+  }
+  last = parts[n]
+  if (length(t) - pos + 1 < length(last)) return 0
+  return substr(t, length(t) - length(last) + 1) == last
+}
+function is_excluded(url,   t, host, s, i, p, has_slash, has_star, suffix) {
+  if (n_excl == 0) return 0
+  t = strip_scheme(trim(url))
+  s = index(t, "/")
+  host = (s == 0) ? t : substr(t, 1, s - 1)
+  for (i = 1; i <= n_excl; i++) {
+    p = excl[i]
+    has_slash = index(p, "/") > 0
+    has_star = index(p, "*") > 0
+    if (!has_slash && !has_star) {
+      if (host == p) return 1
+      suffix = "." p
+      if (length(host) > length(suffix) && substr(host, length(host) - length(suffix) + 1) == suffix) return 1
+    } else if (!has_slash) {
+      if (glob_match(p, host)) return 1
+    } else if (!has_star) {
+      if (substr(t, 1, length(p)) == p) return 1
+    } else if (glob_match(p, t)) return 1
+  }
+  return 0
+}
+BEGIN {
+  n_excl = 0
+  n_raw = split(ENVIRON["MONITORING_EXCLUDE"], raw_excl, ",")
+  for (i = 1; i <= n_raw; i++) {
+    p = strip_scheme(trim(raw_excl[i]))
+    if (p != "") excl[++n_excl] = p
+  }
+}
 # Decode percent-encoded URLs (e.g. https%3A%2F%2F… → https://…)
 # POSIX awk compatible (no strtonum)
 function hex2dec(h,   val, i, c, d) {
@@ -61,6 +127,7 @@ NF >= 4 {
     eff_ref = $2
   }
   if (eff_ref == "" || $3 == "") next
+  if (is_excluded(eff_ref)) next
 
   key = eff_ref "|" $3 "|" $4
   count[key]++
