@@ -464,7 +464,7 @@ Liste exhaustive des routes que les apps et widgets attendent au runtime. Si vou
 
 | Chemin | Cible upstream | Methodes | Cache nginx | Notes |
 |---|---|---|---|---|
-| `/grist-gouv-proxy/` | `https://grist.numerique.gouv.fr/` | GET, POST, OPTIONS | GET 60s | Strip Origin + Referer (Grist rejette le navigateur direct) |
+| `/grist-gouv-proxy/` | `https://grist.numerique.gouv.fr/` | GET, POST, OPTIONS | GET 60s | Strip Origin + Referer. Necessaire pour un document a cle (Grist refuse l'en-tete `Authorization` en preflight) ; un document public se lit en direct depuis le navigateur (mesure le 2026-12-04) |
 | `/grist-proxy/` | `https://docs.getgrist.com/` | GET, POST, OPTIONS | GET 60s | Strip Origin + Referer |
 | `/albert-proxy/` | `https://albert.api.etalab.gouv.fr/` | GET, POST, PUT, PATCH, DELETE, OPTIONS | non | Token Albert dans `Authorization` cote client |
 | `/ia-proxy` | **Dynamique** (`X-Target-URL` du client), **bornee** | GET, POST | non | Aucun en-tete CORS (meme origine seulement). Strip `X-Target-URL` + `Origin` + `Referer` + `Cookie`. Resolver DNS requis (8.8.8.8 par defaut). Cf. [Proxy generique](#proxy-generique--ce-quil-accepte-ce-quil-refuse) |

@@ -37,7 +37,7 @@ Chaque provider a des capacites differentes pour la pagination, l'agrégation et
 |----------|---------|-----------------|
 | `"opendatasoft"` | OpenDataSoft | `base-url` + `dataset-id` |
 | `"tabular"` | Tabular | `base-url` + `resource` |
-| `"grist"` | Grist | `base-url` (URL complete avec proxy) |
+| `"grist"` | Grist | `base-url` (URL `records` de la table ; proxy seulement pour un document a cle) |
 | `"insee"` | INSEE (Melodi) | `base-url` + `dataset-id` |
 | `"generic"` (défaut) | Generique | `url` + `transform` |
 
@@ -155,10 +155,21 @@ preflight CORS) : un en-tête `apikey` nu échoue. Le composant réécrit `apike
 en `Authorization: Apikey` (#655), mais écrire directement la forme `Authorization`.
 
 ### Proxy CORS
-Certaines APIs externes (Grist gouv/SaaS) ne supportent pas le CORS
-navigateur : il faut un proxy CORS. La voie recommandee est l'attribut
-**`proxy-url` par source** : on declare l'URL reelle de l'API + le domaine du
-proxy, l'integrateur peut remplacer ce domaine par le sien.
+Un proxy CORS n'est necessaire que la ou le navigateur ne peut pas lire l'API en
+direct. La voie recommandee est alors l'attribut **`proxy-url` par source** : on
+declare l'URL reelle de l'API + le domaine du proxy, l'integrateur peut remplacer ce
+domaine par le sien.
+
+**Grist : cela depend du document.** `grist.numerique.gouv.fr` repond
+`access-control-allow-origin: *` a la requete comme a la preflight `OPTIONS`
+(verifie le 2026-12-04 sur un document public, endpoint `records`).
+- Document **public, sans cle** : lecture en direct, sans `proxy-url` — une balise
+  `api-type="grist"` avec l'URL reelle en `base-url` suffit sur un site tiers.
+- Document **a cle** (`Authorization: Bearer`) : le proxy reste necessaire. Grist
+  n'autorise en preflight que les en-tetes `Content-Type` et `X-Requested-With` :
+  une requete portant `Authorization` est refusee par le navigateur. Et une cle ne
+  s'ecrit pas dans une page publique : preferer la source publiee de l'app Sources.
+- Grist SaaS (`docs.getgrist.com`) : non mesure, garder `proxy-url`.
 
 Tabular n'en fait PAS partie : `tabular-api.data.gouv.fr` repond
 `access-control-allow-origin: *` a la requete comme a la preflight `OPTIONS`
@@ -166,7 +177,7 @@ Tabular n'en fait PAS partie : `tabular-api.data.gouv.fr` repond
 CDN, sans proxy, sans cle : ne pas poser `proxy-url` sur une source Tabular.
 
 ```html
-<!-- Grist gouv via proxy declaratif : URL reelle + proxy-url -->
+<!-- Grist gouv, document a cle, via proxy declaratif : URL reelle + proxy-url -->
 <dsfr-data-source id="src"
   url="https://grist.numerique.gouv.fr/api/docs/DOC_ID/tables/TABLE/records"
   proxy-url="https://mon-proxy.fr"
@@ -177,8 +188,8 @@ CDN, sans proxy, sans cle : ne pas poser `proxy-url` sur une source Tabular.
 `proxy-url` reecrit automatiquement les hotes connus vers leur endpoint dedie
 (`/grist-gouv-proxy`, `/grist-proxy`, `/tabular-proxy`, `/insee-proxy`). Il est
 prioritaire sur le global `window.DSFR_DATA_PROXY` et la config build. Sans
-`proxy-url` ni global, l'URL est fetchee en direct (echec CORS attendu sur les
-instances Grist gouv).
+`proxy-url` ni global, l'URL est fetchee en direct (ce qui suffit pour un document
+Grist gouv public, et echoue en CORS des qu'un en-tete `Authorization` est pose).
 
 Les endpoints `/tabular-proxy` et `/insee-proxy` existent pour d'autres raisons que
 le CORS — un cache ou un quota tenus par l'operateur du proxy — et ne sont jamais une
