@@ -75,6 +75,8 @@ services:
       # parent (ex. exemple.fr). Vides → only same-origin (cas de référence).
       - CORS_ORIGIN=${CORS_ORIGIN:-}
       - CORS_ALLOW_SUBDOMAINS_OF=${CORS_ALLOW_SUBDOMAINS_OF:-}
+      # Monitoring : pages masquees de l'affichage (motifs CSV, cf. .env.example).
+      - MONITORING_EXCLUDE=${MONITORING_EXCLUDE:-}
       # Bootstrap admin TEMPORAIRE (à retirer après usage). Vides → inactif.
       - SEED_ADMIN_EMAIL=${SEED_ADMIN_EMAIL:-}
       - SEED_ADMIN_PASSWORD=${SEED_ADMIN_PASSWORD:-}

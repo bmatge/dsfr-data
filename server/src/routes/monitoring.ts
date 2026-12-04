@@ -8,6 +8,7 @@ import { query, execute } from '../db/database.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireRole } from '../middleware/rbac.js';
 import { beaconRateLimiter } from '../middleware/rate-limit.js';
+import { buildMonitoringExclusion } from '../utils/monitoring-exclude.js';
 
 const router = Router();
 
@@ -48,6 +49,8 @@ router.post('/beacon', beaconRateLimiter, async (req, res) => {
 /**
  * GET /data - Get monitoring data (compatible with monitoring-data.json format)
  * Returns flat entries with referer (= origin column, now stores full URL).
+ * Les pages qui verifient un motif de `MONITORING_EXCLUDE` ne sont pas rendues
+ * (elles restent en base) ; la synthese est calculee apres ce filtre.
  */
 router.get('/data', requireAuth, async (_req, res) => {
   try {
@@ -65,14 +68,17 @@ router.get('/data', requireAuth, async (_req, res) => {
     );
 
     // Flat format compatible with the monitoring frontend
-    const entries = rows.map((row) => ({
-      referer: row.origin,
-      component: row.component,
-      chartType: row.chart_type,
-      firstSeen: row.first_seen,
-      lastSeen: row.last_seen,
-      callCount: row.call_count,
-    }));
+    const isExcluded = buildMonitoringExclusion(process.env.MONITORING_EXCLUDE);
+    const entries = rows
+      .filter((row) => !isExcluded(row.origin))
+      .map((row) => ({
+        referer: row.origin,
+        component: row.component,
+        chartType: row.chart_type,
+        firstSeen: row.first_seen,
+        lastSeen: row.last_seen,
+        callCount: row.call_count,
+      }));
 
     const sites = new Set(
       entries.map((e) => {

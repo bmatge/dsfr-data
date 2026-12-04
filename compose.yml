@@ -60,6 +60,8 @@ services:
       - REQUIRE_EMAIL_VERIFICATION=${REQUIRE_EMAIL_VERIFICATION:-}
       - CORS_ORIGIN=${CORS_ORIGIN:-}
       - CORS_ALLOW_SUBDOMAINS_OF=${CORS_ALLOW_SUBDOMAINS_OF:-}
+      # Monitoring : pages masquees de l'affichage (motifs CSV, cf. .env.example).
+      - MONITORING_EXCLUDE=${MONITORING_EXCLUDE:-}
       # Bootstrap admin temporaire (vides → inactif).
       - SEED_ADMIN_EMAIL=${SEED_ADMIN_EMAIL:-}
       - SEED_ADMIN_PASSWORD=${SEED_ADMIN_PASSWORD:-}

@@ -20,6 +20,7 @@ npm run dev:all        # Demarre Vite + backend en parallele
 | `DB_PATH` | `server/data/dsfr-data.db` | Chemin du fichier SQLite |
 | `JWT_SECRET` | (obligatoire en production) | Secret pour signer les tokens JWT |
 | `CORS_ORIGIN` | `http://localhost:5173` | Origine autorisee pour CORS |
+| `MONITORING_EXCLUDE` | (vide) | Motifs CSV des pages masquees de `GET /api/monitoring/data` (grammaire : `.env.example`) |
 
 ## Routes API
 
